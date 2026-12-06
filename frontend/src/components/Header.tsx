@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 import React, { useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useAppContext } from "./auth/useAppContext";
 import LoginModal from "./ModalLogin";
 import RegisterModal from "./RegisterModal";
@@ -59,15 +59,13 @@ const Header = () => {
   const { user, handleLogout } = useAppContext();
   const [isLoginOpen, setLoginOpen] = useState(false);
   const [isSignupOpen, setSignupOpen] = useState(false);
-  const location = useLocation();
 
   const toggleLoginModal = () => setLoginOpen(!isLoginOpen);
   const toggleSignupModal = () => setSignupOpen(!isSignupOpen);
-  const isActive = (path: string) => location.pathname.startsWith(path);
   return (
-    <header className="w-full h-[14vh] flex flex-col sm:flex-row items-center justify-around sm:justify-between p-4 z-10 dark:text-dark-link dark:bg-dark-bg bg-light-bg sticky top-0 border-b">
-      <h1 className="text-2xl font-bold uppercase w1/3 dark:text-dark-title">
-        Money Meter
+    <header className="w-full flex flex-col sm:flex-row items-center justify-around sm:justify-between gap-3 p-4 z-10 dark:text-dark-link dark:bg-dark-bg bg-light-bg sticky top-0 border-b">
+      <h1 className="text-2xl font-bold uppercase dark:text-dark-title">
+        <Link to="/">Money Meter</Link>
       </h1>
       <NavigationMenu>
         <NavigationMenuList className="gap-2 justify-between">
@@ -85,19 +83,16 @@ const Header = () => {
                   Menu
                 </NavigationMenuTrigger>
                 <NavigationMenuContent>
-                  <ul className="grid w-[98vw] gap-3 p-4 sm:w-[26vw] sm:grid-cols-2">
-                    {components.map(
-                      (component) =>
-                        !isActive(component.group) && (
-                          <ListItem
-                            key={component.title}
-                            title={component.title}
-                            href={component.href}
-                          >
-                            {component.description}
-                          </ListItem>
-                        )
-                    )}
+                  <ul className="grid w-[90vw] gap-3 p-4 sm:w-[420px] sm:grid-cols-2">
+                    {components.map((component) => (
+                      <ListItem
+                        key={component.title}
+                        title={component.title}
+                        href={component.href}
+                      >
+                        {component.description}
+                      </ListItem>
+                    ))}
                   </ul>
                 </NavigationMenuContent>
               </NavigationMenuItem>
@@ -141,10 +136,12 @@ const Header = () => {
                 <DropdownMenuTrigger>
                   <Avatar>
                     <AvatarFallback>
-                      {user.name.includes(" ")
-                        ? user.name.charAt(0) +
-                          user.name.split(" ")[1].charAt(0)
-                        : user.name.charAt(0)}
+                      {user.name
+                        ? user.name.includes(" ")
+                          ? user.name.charAt(0) +
+                            user.name.split(" ")[1].charAt(0)
+                          : user.name.charAt(0)
+                        : "?"}
                     </AvatarFallback>
                   </Avatar>
                 </DropdownMenuTrigger>

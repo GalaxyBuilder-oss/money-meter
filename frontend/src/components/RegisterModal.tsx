@@ -4,7 +4,6 @@ import {
   Dialog,
   DialogContent,
   DialogHeader,
-  DialogOverlay,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -23,6 +22,7 @@ const RegisterModal = ({
   toggleSignupModal: () => void;
 }) => {
   const [formData, setFormData] = useState<UserDto | undefined>();
+  const [error, setError] = useState<string>("");
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({
@@ -33,35 +33,34 @@ const RegisterModal = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError("");
     try {
-      const res = await apiAuth
-        .register(formData as UserDto)
-        .catch((e) => {
-          throw new Error(e);
-        });
+      const res = await apiAuth.register(formData as UserDto);
       console.log("Form Data:", res);
       toggleSignupModal();
-    } catch (error) {
-      console.error(error);
+    } catch (err) {
+      console.error(err);
+      setError("Gagal mendaftar. Periksa kembali data yang Anda isi.");
     }
-    // location.reload();
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogOverlay className="fixed bg-black bg-opacity-30 transition-opacity duration-300" />
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        setIsOpen(open);
+        if (!open) setError("");
+      }}
+    >
       <DialogContent
-        className="w-1/2 fixed flex flex-col items-center justify-center transition-opacity duration-300 dark:text-dark-title"
+        className="w-[90vw] max-w-md dark:text-dark-title"
         aria-label="Signup Modal"
       >
         <DialogHeader>
           <DialogTitle>Register</DialogTitle>
         </DialogHeader>
-        <form
-          onSubmit={handleSubmit}
-          className="w-full space-y-4 flex flex-col gap-2"
-        >
-          <div>
+        <form onSubmit={handleSubmit} className="flex w-full flex-col gap-4">
+          <div className="space-y-2">
             <Label htmlFor="name">Name</Label>
             <Input
               id="name"
@@ -71,22 +70,26 @@ const RegisterModal = ({
               required
             />
           </div>
-          <div>
-            <Label htmlFor="gender">Gender</Label>
+          <div className="space-y-2">
+            <Label>Gender</Label>
             <RadioGroup
               onValueChange={(value) =>
                 setFormData({ ...formData, gender: value } as UserDto)
               }
               value={formData?.gender}
-              className="flex space-x-4"
+              className="flex gap-4"
             >
-              <RadioGroupItem value="Male" id="male" />
-              <Label htmlFor="male">Male</Label>
-              <RadioGroupItem value="Female" id="female" />
-              <Label htmlFor="female">Female</Label>
+              <div className="flex items-center gap-2">
+                <RadioGroupItem value="Male" id="male" />
+                <Label htmlFor="male">Male</Label>
+              </div>
+              <div className="flex items-center gap-2">
+                <RadioGroupItem value="Female" id="female" />
+                <Label htmlFor="female">Female</Label>
+              </div>
             </RadioGroup>
           </div>
-          <div>
+          <div className="space-y-2">
             <Label htmlFor="email">Email</Label>
             <Input
               id="email"
@@ -96,17 +99,20 @@ const RegisterModal = ({
               required
             />
           </div>
-          <div>
+          <div className="space-y-2">
             <Label htmlFor="password">Password</Label>
             <Input
               id="password"
               name="password"
               type="password"
-              maxLength={6}
+              minLength={6}
               onChange={handleChange}
               required
             />
           </div>
+          {error && (
+            <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+          )}
           <Button type="submit">Register</Button>
         </form>
       </DialogContent>

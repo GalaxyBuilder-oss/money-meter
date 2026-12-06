@@ -1,27 +1,28 @@
-import { Link } from "react-router-dom";
-
 const Footer = () => {
   return (
-    <footer className="flex flex-col gap-4 py-6 w-full shrink-0 items-center px-4 md:px-6 bg-light-bg dark:bg-dark-bg">
+    <footer className="flex flex-col gap-4 py-6 w-full shrink-0 items-center px-4 md:px-6 border-t bg-light-bg dark:bg-dark-bg">
       <div className="flex justify-center space-x-6 items-center">
-        <Link
-          to="#"
+        <a
+          href="#"
+          aria-label="Facebook"
           className="text-light-text dark:text-dark-text dark:hover:text-dark-link"
         >
           <FacebookIcon className="h-6 w-6" />
-        </Link>
-        <Link
-          to="#"
+        </a>
+        <a
+          href="#"
+          aria-label="Twitter"
           className="text-light-text dark:text-dark-text dark:hover:text-dark-link"
         >
           <TwitterIcon className="h-6 w-6" />
-        </Link>
-        <Link
-          to="#"
+        </a>
+        <a
+          href="#"
+          aria-label="Instagram"
           className="text-light-text dark:text-dark-text dark:hover:text-dark-link"
         >
           <InstagramIcon className="h-6 w-6" />
-        </Link>
+        </a>
       </div>
       <p className="text-xs text-light-text dark:text-dark-text">
         &copy; {new Date().getFullYear()} - React Fundamental Project

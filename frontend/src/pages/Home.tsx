@@ -28,7 +28,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Navigate } from "react-router-dom";
 import {
   Area,
   AreaChart,
@@ -47,9 +48,52 @@ interface ChartData {
   credit: number;
 }
 
+const chartConfig = {
+  debit: {
+    label: "Debit",
+    color: "#0000ff",
+  },
+  credit: {
+    label: "Kredit",
+    color: "#ff0000",
+  },
+} satisfies ChartConfig;
+
+const chartConfigPie = {
+  total: {
+    label: "Total",
+  },
+  debit: {
+    label: "Debit",
+    color: "#0000ff",
+  },
+  credit: {
+    label: "Kredit",
+    color: "#ff0000",
+  },
+} satisfies ChartConfig;
+
+const toDateKey = (value: string) => {
+  const date = new Date(value);
+  return isNaN(date.getTime()) ? value.slice(0, 10) : date.toISOString().slice(0, 10);
+};
+
+const formatShortDate = (value: string) =>
+  new Date(value).toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+  });
+
 const Home = () => {
-  const { transactions, fetchTransactions, formatter } = useAppContext();
+  const {
+    user,
+    isUserLoading,
+    transactions,
+    fetchTransactions,
+    formatter,
+  } = useAppContext();
   const [isLoading, setIsLoading] = useState(true);
+  const [timeRange, setTimeRange] = useState<string>("90d");
 
   useEffect(() => {
     const loadData = async () => {
@@ -58,112 +102,73 @@ const Home = () => {
     };
     loadData();
   }, [fetchTransactions]);
-  const chartConfig = {
-    debit: {
-      label: "Debit",
-      color: "#0000ff",
-    },
-    credit: {
-      label: "Kredit",
-      color: "#ff0000",
-    },
-  } satisfies ChartConfig;
 
-  const chartData = transactions
-    ?.sort((a, b) => a.date.localeCompare(b.date)) // Sort transactions by date
-    .map((transaction) => {
-      return {
-        date: new Date(transaction.date).toLocaleDateString(),
-        debit:
-          transaction.transactionType.toLowerCase() === "debit"
-            ? transaction.transactionValue
-            : 0,
-        credit:
-          transaction.transactionType.toLowerCase() === "credit"
-            ? transaction.transactionValue
-            : 0,
-      };
-    })
-    .reduce((acc, curr) => {
-      const existingEntry = acc.find((entry) => entry.date === curr.date);
+  const chartData = useMemo(() => {
+    return [...(transactions ?? [])]
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map((transaction) => {
+        const isDebit =
+          transaction.transactionType.toLowerCase() === "debit";
+        return {
+          date: toDateKey(transaction.date),
+          debit: isDebit ? transaction.transactionValue : 0,
+          credit: isDebit ? 0 : transaction.transactionValue,
+        };
+      })
+      .reduce((acc, curr) => {
+        const existingEntry = acc.find((entry) => entry.date === curr.date);
 
-      if (existingEntry) {
-        existingEntry.debit += curr.debit;
-        existingEntry.credit += curr.credit;
-      } else {
-        acc.push(curr);
-      }
+        if (existingEntry) {
+          existingEntry.debit += curr.debit;
+          existingEntry.credit += curr.credit;
+        } else {
+          acc.push(curr);
+        }
 
-      return acc;
-    }, [] as ChartData[]);
+        return acc;
+      }, [] as ChartData[]);
+  }, [transactions]);
 
-  const [timeRange, setTimeRange] = useState<string>("90d");
-  const filteredData =
-    chartData &&
-    chartData.filter((item: ChartData) => {
-      const date = new Date(item.date);
-      const now = new Date();
-      let daysToSubtract = 90;
-      if (timeRange === "30d") {
-        daysToSubtract = 30;
-      } else if (timeRange === "7d") {
-        daysToSubtract = 7;
-      }
-      now.setDate(now.getDate() - daysToSubtract);
-      return date >= now;
-    });
+  const filteredData = useMemo(() => {
+    const daysToSubtract =
+      timeRange === "30d" ? 30 : timeRange === "7d" ? 7 : 90;
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - daysToSubtract);
+    startDate.setHours(0, 0, 0, 0);
+    return chartData.filter((item) => new Date(item.date) >= startDate);
+  }, [chartData, timeRange]);
+
+  const debitTransactions = (transactions ?? []).filter(
+    (transaction) => transaction.transactionType.toLowerCase() === "debit"
+  );
+  const creditTransactions = (transactions ?? []).filter(
+    (transaction) => transaction.transactionType.toLowerCase() === "credit"
+  );
 
   const chartDataTotal = [
     {
       type: "debit",
-      total: transactions?.filter(
-        (transaction) => transaction.transactionType.toLowerCase() === "debit"
-      ).length as number,
+      total: debitTransactions.length,
       fill: "var(--color-debit)",
     },
     {
       type: "credit",
-      total: transactions?.filter(
-        (transaction) => transaction.transactionType.toLowerCase() === "credit"
-      ).length as number,
+      total: creditTransactions.length,
       fill: "var(--color-credit)",
     },
   ];
   const chartDataSum = [
     {
       type: "debit",
-      total: transactions
-        ?.filter(
-          (transaction) => transaction.transactionType.toLowerCase() === "debit"
-        )
-        .reduce((a, b) => a + b.transactionValue, 0) as number,
+      total: debitTransactions.reduce((a, b) => a + b.transactionValue, 0),
       fill: "var(--color-debit)",
     },
     {
       type: "credit",
-      total: transactions
-        ?.filter(
-          (transaction) =>
-            transaction.transactionType.toLowerCase() === "credit"
-        )
-        .reduce((a, b) => a + b.transactionValue, 0) as number,
+      total: creditTransactions.reduce((a, b) => a + b.transactionValue, 0),
       fill: "var(--color-credit)",
     },
   ];
-
-  const chartConfigPie = {
-    total: {
-      label: "Total",
-    },
-    debit: {
-      label: "Debit",
-      color: "#0000ff",
-    },
-    credit: {
-      label: "Kredit",
-      color: "#ff0000",
-    },
-  } satisfies ChartConfig;
 
   const totalTransactions = chartDataTotal.reduce(
     (acc, curr) => acc + curr.total,
@@ -174,11 +179,17 @@ const Home = () => {
     0
   );
 
+  if (isUserLoading) {
+    return <Skeleton className="h-[60vh] w-full max-w-6xl rounded-lg" />;
+  }
+
+  if (!user) return <Navigate to="/" replace />;
+
   return (
-    <>
+    <div className="flex w-full max-w-6xl flex-col gap-4">
       <Card>
-        <CardHeader className="flex items-center gap-2 space-y-0 border-b py-5 sm:flex-row">
-          <div className="w-[80vw] grid flex-1 gap-1 text-center sm:text-left">
+        <CardHeader className="flex flex-col items-center gap-2 space-y-0 border-b py-5 sm:flex-row">
+          <div className="grid flex-1 gap-1 text-center sm:text-left">
             <CardTitle>Dashboard</CardTitle>
             <CardDescription>
               Menampilkan Total Transaksi Kredit Dan Debit Dalam 3 Bulan
@@ -186,12 +197,12 @@ const Home = () => {
             </CardDescription>
           </div>
           {isLoading ? (
-            <Skeleton className="w-[160px] h-8 rounded-lg" />
+            <Skeleton className="h-8 w-[160px] rounded-lg" />
           ) : (
             <Select value={timeRange} onValueChange={setTimeRange}>
               <SelectTrigger
                 className="w-[160px] rounded-lg sm:ml-auto"
-                aria-label="Select a value"
+                aria-label="Pilih rentang waktu"
               >
                 <SelectValue placeholder="Last 3 months" />
               </SelectTrigger>
@@ -212,6 +223,10 @@ const Home = () => {
         <CardContent className="px-2 pt-4 sm:px-6 sm:pt-6">
           {isLoading ? (
             <Skeleton className="aspect-auto h-[250px] w-full rounded-lg" />
+          ) : filteredData.length === 0 ? (
+            <div className="flex h-[250px] items-center justify-center text-sm text-gray-500 dark:text-gray-400">
+              Belum ada transaksi pada rentang waktu ini.
+            </div>
           ) : (
             <ChartContainer
               config={chartConfig}
@@ -251,24 +266,15 @@ const Home = () => {
                   axisLine={false}
                   tickMargin={8}
                   minTickGap={32}
-                  tickFormatter={(value) => {
-                    const date = new Date(value);
-                    return date.toLocaleDateString("en-US", {
-                      month: "short",
-                      day: "numeric",
-                    });
-                  }}
+                  tickFormatter={formatShortDate}
                 />
                 <ChartTooltip
                   cursor={false}
                   content={
                     <ChartTooltipContent
-                      labelFormatter={(value) => {
-                        return new Date(value).toLocaleDateString("en-US", {
-                          month: "short",
-                          day: "numeric",
-                        });
-                      }}
+                      labelFormatter={(value) =>
+                        formatShortDate(value as string)
+                      }
                       indicator="dot"
                     />
                   }
@@ -293,9 +299,9 @@ const Home = () => {
           )}
         </CardContent>
       </Card>
-      <ResizablePanelGroup direction="horizontal">
+      <ResizablePanelGroup direction="horizontal" className="w-full">
         <ResizablePanel>
-          <Card className="flex flex-col">
+          <Card className="flex h-full flex-col">
             <CardHeader className="items-center pb-0">
               <CardTitle>Total Transaksi</CardTitle>
               <CardDescription>-</CardDescription>
@@ -361,9 +367,9 @@ const Home = () => {
             </CardFooter>
           </Card>
         </ResizablePanel>
-        <ResizableHandle />
+        <ResizableHandle withHandle />
         <ResizablePanel>
-          <Card className="flex flex-col">
+          <Card className="flex h-full flex-col">
             <CardHeader className="items-center pb-0">
               <CardTitle>Jumlah Transaksi</CardTitle>
               <CardDescription>-</CardDescription>
@@ -430,11 +436,11 @@ const Home = () => {
           </Card>
         </ResizablePanel>
       </ResizablePanelGroup>
-      <ResizablePanelGroup direction="horizontal">
+      <ResizablePanelGroup direction="horizontal" className="w-full">
         <ResizablePanel>
-          <Card>
+          <Card className="h-full">
             <CardHeader className="flex items-center gap-2 space-y-0 border-b py-5 sm:flex-row">
-              <div className="w-[20vw] grid flex-1 gap-1 text-center sm:text-left">
+              <div className="grid flex-1 gap-1 text-center sm:text-left">
                 <CardTitle>Kredit</CardTitle>
                 <CardDescription>
                   Menampilkan Total Transaksi Kredit
@@ -448,7 +454,7 @@ const Home = () => {
                 <ChartContainer config={chartConfig}>
                   <LineChart
                     accessibilityLayer
-                    data={chartData}
+                    data={filteredData}
                     margin={{
                       left: 12,
                       right: 12,
@@ -460,11 +466,19 @@ const Home = () => {
                       tickLine={false}
                       axisLine={false}
                       tickMargin={8}
-                      tickFormatter={(value) => value.slice(0, 3)}
+                      minTickGap={24}
+                      tickFormatter={formatShortDate}
                     />
                     <ChartTooltip
                       cursor={false}
-                      content={<ChartTooltipContent hideLabel />}
+                      content={
+                        <ChartTooltipContent
+                          hideLabel
+                          labelFormatter={(value) =>
+                            formatShortDate(value as string)
+                          }
+                        />
+                      }
                     />
                     <Line
                       dataKey="credit"
@@ -481,9 +495,9 @@ const Home = () => {
         </ResizablePanel>
         <ResizableHandle withHandle />
         <ResizablePanel>
-          <Card>
+          <Card className="h-full">
             <CardHeader className="flex items-center gap-2 space-y-0 border-b py-5 sm:flex-row">
-              <div className="w-[20vw] grid flex-1 gap-1 text-center sm:text-left">
+              <div className="grid flex-1 gap-1 text-center sm:text-left">
                 <CardTitle>Debit</CardTitle>
                 <CardDescription>
                   Menampilkan Total Transaksi Debit
@@ -497,7 +511,7 @@ const Home = () => {
                 <ChartContainer config={chartConfig}>
                   <LineChart
                     accessibilityLayer
-                    data={chartData}
+                    data={filteredData}
                     margin={{
                       left: 12,
                       right: 12,
@@ -509,11 +523,19 @@ const Home = () => {
                       tickLine={false}
                       axisLine={false}
                       tickMargin={8}
-                      tickFormatter={(value) => value.slice(0, 3)}
+                      minTickGap={24}
+                      tickFormatter={formatShortDate}
                     />
                     <ChartTooltip
                       cursor={false}
-                      content={<ChartTooltipContent hideLabel />}
+                      content={
+                        <ChartTooltipContent
+                          hideLabel
+                          labelFormatter={(value) =>
+                            formatShortDate(value as string)
+                          }
+                        />
+                      }
                     />
                     <Line
                       dataKey="debit"
@@ -529,7 +551,7 @@ const Home = () => {
           </Card>
         </ResizablePanel>
       </ResizablePanelGroup>
-    </>
+    </div>
   );
 };
 

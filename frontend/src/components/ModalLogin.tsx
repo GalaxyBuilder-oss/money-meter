@@ -1,5 +1,6 @@
 import { apiAuth } from "@/api";
 import { LoginData } from "@/types";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useAppContext } from "./auth/useAppContext";
 import { Button } from "./ui/button";
@@ -7,7 +8,6 @@ import {
   Dialog,
   DialogContent,
   DialogHeader,
-  DialogOverlay,
   DialogTitle,
 } from "./ui/dialog";
 import {
@@ -30,6 +30,7 @@ const LoginModal = ({
   toggleLoginModal: () => void;
 }) => {
   const { handleLogin } = useAppContext();
+  const [error, setError] = useState<string>("");
   const form = useForm<LoginData>({
     defaultValues: {
       email: "",
@@ -38,25 +39,32 @@ const LoginModal = ({
   });
 
   const onSubmit = async (values: LoginData) => {
-
+    setError("");
     try {
       const res = await apiAuth.login(values);
-
-      console.log("Login Data: ", res);
       if (res.data.ok) {
         handleLogin(res.data.data.token);
         toggleLoginModal();
-      } else throw new Error(JSON.stringify(res));
-    } catch (error) {
-      console.error(error);
+        form.reset();
+      } else {
+        setError("Email atau password salah.");
+      }
+    } catch (err) {
+      console.error(err);
+      setError("Gagal login. Periksa kembali email dan password Anda.");
     }
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogOverlay className="fixed bg-black bg-opacity-30 transition-opacity duration-300" />
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        setIsOpen(open);
+        if (!open) setError("");
+      }}
+    >
       <DialogContent
-        className="w-1/2 fixed flex flex-col items-center justify-center transition-opacity duration-300 dark:text-dark-title"
+        className="w-[90vw] max-w-md dark:text-dark-title"
         aria-label="Login Modal"
       >
         <DialogHeader>
@@ -65,7 +73,7 @@ const LoginModal = ({
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(onSubmit)}
-            className="w-full space-y-6 flex flex-col gap-2"
+            className="flex w-full flex-col gap-4"
           >
             <FormField
               control={form.control}
@@ -101,6 +109,9 @@ const LoginModal = ({
                 </FormItem>
               )}
             />
+            {error && (
+              <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+            )}
             <Button type="submit" className="w-full">
               Login
             </Button>

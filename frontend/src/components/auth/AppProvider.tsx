@@ -2,16 +2,23 @@ import { apiAuth, apiCategory, apiTransaction } from "@/api";
 import { Category, Transaction, User } from "@/types";
 import Cookies from "js-cookie";
 import { jwtDecode } from "jwt-decode";
-import { createContext, ReactNode, useCallback, useEffect, useState } from "react";
+import {
+  createContext,
+  ReactNode,
+  useCallback,
+  useEffect,
+  useState,
+} from "react";
 import { NavigateFunction, useNavigate } from "react-router-dom";
 
 export interface AppContextType {
   hashEmail: string | null;
   user: User | undefined;
+  isUserLoading: boolean;
   handleLogin: (value: string) => void;
   handleLogout: () => void;
   formatter: Intl.NumberFormat;
-  userData: () => void;
+  userData: () => Promise<void>;
   categories?: Category[];
   fetchCategories: () => void;
   transactions?: Transaction[];
@@ -23,39 +30,52 @@ export const AppContext = createContext<AppContextType | undefined>(undefined);
 
 const AppProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | undefined>(undefined);
+  const [isUserLoading, setIsUserLoading] = useState<boolean>(true);
   const [categories, setCategories] = useState<Category[] | undefined>(
     undefined
   );
   const [transactions, setTransactions] = useState<Transaction[] | undefined>(
     undefined
   );
-  const hashEmail = Cookies.get("email") as string;
-  const expireDate: Date = new Date();
-  const navigate = useNavigate()
+  const hashEmail = Cookies.get("email") ?? null;
+  const navigate = useNavigate();
 
-  const handleLogin = async (token: string) => {
+  const handleLogin = (token: string) => {
     const decodedUser = jwtDecode(token);
+    const expireDate: Date = new Date();
     expireDate.setDate(expireDate.getDate() + 1);
     Cookies.set("email", decodedUser.sub as string, { expires: expireDate });
     Cookies.set("token", token, { expires: expireDate });
-    navigate(0)
+    navigate(0);
   };
 
   const handleLogout = () => {
     // alert("Berhasil logout");
     Cookies.remove("email");
     Cookies.remove("token");
-    setUser({} as User);
+    setUser(undefined);
   };
 
-  const userData = async () => {
-    const res = await apiAuth.get(Cookies.get("email") as string);
-    setUser(res.data.data as User);
-  };
+  const userData = useCallback(async () => {
+    const email = Cookies.get("email");
+    if (!email) {
+      setUser(undefined);
+      setIsUserLoading(false);
+      return;
+    }
+    try {
+      const res = await apiAuth.get(email);
+      setUser(res.data.data as User);
+    } catch {
+      setUser(undefined);
+    } finally {
+      setIsUserLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     userData();
-  });
+  }, [userData]);
 
   const formatter = new Intl.NumberFormat("id-ID", {
     style: "currency",
@@ -85,13 +105,14 @@ const AppProvider = ({ children }: { children: ReactNode }) => {
         handleLogin,
         handleLogout,
         user,
+        isUserLoading,
         formatter,
         userData,
         categories,
         fetchCategories,
         transactions,
         fetchTransactions,
-        navigate
+        navigate,
       }}
     >
       {children}

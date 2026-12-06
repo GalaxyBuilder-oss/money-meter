@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -30,10 +31,10 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Transaction } from "@/types";
-import { Trash2Icon } from "lucide-react";
+import { Loader2, Trash2Icon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 
 type FormValues = {
   transactionValue: string;
@@ -43,45 +44,48 @@ type FormValues = {
   idCategory: number;
 };
 
+const today = new Date().toISOString().slice(0, 10);
+
 const TransactionPage = ({ defaultValue }: { defaultValue: string }) => {
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
-  const [minValue, setMinValue] = useState(0);
-  const [maxValue, setMaxValue] = useState(0);
-  const [isDelete, setIsDelete] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const {
     user,
+    isUserLoading,
     formatter,
     categories,
     transactions,
     fetchTransactions,
     fetchCategories,
-    navigate,
   } = useAppContext();
 
   useEffect(() => {
-    setMinValue(1000);
-    setMaxValue(() => 9 + 5);
     fetchTransactions();
     fetchCategories();
-  }, [setMinValue, fetchTransactions, fetchCategories]);
+  }, [fetchTransactions, fetchCategories]);
 
   const form = useForm<FormValues>({
     defaultValues: {
-      transactionValue: JSON.stringify(10000),
+      transactionValue: "10000",
       description: "",
-      date: "2024-08-28",
+      date: today,
       transactionType: "Debit",
       idCategory: 0,
     },
   });
+
+  function parseTransactionValue(value: string): number {
+    const numericValue = parseFloat(value.replace(/Rp\s?|\.|,/g, ""));
+    return isNaN(numericValue) ? 0 : numericValue;
+  }
 
   async function onSubmit(values: FormValues) {
     const errors: Record<string, string> = {};
 
     const parsedValue = parseTransactionValue(values.transactionValue);
 
-    if (parsedValue <= minValue) {
+    if (parsedValue <= 0) {
       errors.transactionValue = "Nilai Transaksi Harus Bernilai Positif";
     }
     if (values.description.trim() === "") {
@@ -92,11 +96,11 @@ const TransactionPage = ({ defaultValue }: { defaultValue: string }) => {
     }
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
-      console.error(errors);
       return;
     }
 
-    const idUser = user?.id as number; // Simpan User ID di sini
+    setFormErrors({});
+    const idUser = user?.id as number;
     await apiTransaction
       .add({ ...values, transactionValue: parsedValue, idUser })
       .then((res) => console.log(res));
@@ -104,171 +108,183 @@ const TransactionPage = ({ defaultValue }: { defaultValue: string }) => {
     fetchTransactions();
   }
 
-  function parseTransactionValue(value: string): number {
-    const numericValue = parseFloat(value.replace(/Rp\s?|\.|,/g, ""));
-    return isNaN(numericValue) ? 0 : numericValue;
+  async function handleDelete(id: number) {
+    setDeletingId(id);
+    try {
+      await apiTransaction.delete(id);
+      await fetchTransactions();
+    } finally {
+      setDeletingId(null);
+    }
   }
 
-  if (!user) navigate("/");
-  else
-    return (
-      <Tabs defaultValue={defaultValue} className="w-[80vw] flex flex-col">
-        <TabsList className="w-full flex justify-around">
-          <TabsTrigger value="create" asChild>
-            <Link to="/transaction/add">Tambah Transaksi</Link>
-          </TabsTrigger>
-          <TabsTrigger value="see">
-            <Link to="/transaction">Lihat Transaksi</Link>
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="create" className="dark:text-dark-title">
-          <Form {...form}>
-            <form
-              onSubmit={form.handleSubmit(onSubmit)}
-              className="space-y-8 min-w-40"
-            >
-              <FormField
-                control={form.control}
-                name="transactionValue"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Nilai Transaksi</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="text"
-                        {...field}
-                        value={formatter.format(
-                          parseTransactionValue(field.value)
-                        )}
-                        minLength={minValue}
-                        maxLength={maxValue}
-                        onChange={(e) => {
-                          const rawValue = e.target.value;
-                          field.onChange(rawValue);
-                        }}
-                      />
-                    </FormControl>
-                    <FormDescription>Masukkan Nilai Transaksi</FormDescription>
-                    {formErrors.transactionValue && (
-                      <FormMessage>{formErrors.transactionValue}</FormMessage>
-                    )}
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="description"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Deskripsi</FormLabel>
-                    <FormControl>
-                      <Textarea
-                        placeholder="Description of the transaction"
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      Berikan Keterangan Untuk Transaksi.
-                    </FormDescription>
-                    {formErrors.description && (
-                      <FormMessage>{formErrors.description}</FormMessage>
-                    )}
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="date"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Tanggal</FormLabel>
-                    <FormControl>
-                      <Input type="date" {...field} />
-                    </FormControl>
-                    <FormDescription>
-                      Pilih Tanggal Transaksi Dilakukan
-                    </FormDescription>
-                    {formErrors.date && (
-                      <FormMessage>{formErrors.date}</FormMessage>
-                    )}
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="transactionType"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Tipe Transaksi</FormLabel>
-                    <FormControl>
-                      <RadioGroup
-                        onValueChange={field.onChange}
-                        value={field.value}
-                        className="flex space-x-4"
-                      >
-                        <FormItem>
-                          <FormControl>
-                            <RadioGroupItem value="Debit" id="debit" />
-                          </FormControl>
-                          <FormLabel htmlFor="debit">Debit</FormLabel>
-                        </FormItem>
-                        <FormItem>
-                          <FormControl>
-                            <RadioGroupItem value="Credit" id="credit" />
-                          </FormControl>
-                          <FormLabel htmlFor="credit">Kredit</FormLabel>
-                        </FormItem>
-                      </RadioGroup>
-                    </FormControl>
-                    {formErrors.transactionType && (
-                      <FormMessage>{formErrors.transactionType}</FormMessage>
-                    )}
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="idCategory"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Kategori Transaksi</FormLabel>
-                    <FormControl>
-                      <Select
-                        onValueChange={(value) =>
-                          field.onChange(parseInt(value))
-                        }
-                        value={field.value?.toString() || ""}
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select a category" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {categories &&
-                            categories.map((category) => (
-                              <SelectItem
-                                key={category.id}
-                                value={category.id.toString()}
-                              >
-                                {category.name}
-                              </SelectItem>
-                            ))}
-                        </SelectContent>
-                      </Select>
-                    </FormControl>
-                    <FormDescription>
-                      Pilih Kategori/Akun Untuk Transaksi Ini
-                    </FormDescription>
-                    {formErrors.idCategory && (
-                      <FormMessage>{formErrors.idCategory}</FormMessage>
-                    )}
-                  </FormItem>
-                )}
-              />
-              <Button type="submit">Submit</Button>
-            </form>
-          </Form>
-        </TabsContent>
-        <TabsContent value="see">
+  if (isUserLoading) {
+    return <Skeleton className="h-[60vh] w-full max-w-5xl rounded-lg" />;
+  }
+
+  if (!user) return <Navigate to="/" replace />;
+
+  return (
+    <Tabs value={defaultValue} className="flex w-full max-w-5xl flex-col">
+      <TabsList className="grid w-full grid-cols-2">
+        <TabsTrigger value="create" asChild>
+          <Link to="/transaction/add">Tambah Transaksi</Link>
+        </TabsTrigger>
+        <TabsTrigger value="see" asChild>
+          <Link to="/transaction">Lihat Transaksi</Link>
+        </TabsTrigger>
+      </TabsList>
+      <TabsContent value="create" className="dark:text-dark-title">
+        <Form {...form}>
+          <form
+            onSubmit={form.handleSubmit(onSubmit)}
+            className="space-y-6"
+          >
+            <FormField
+              control={form.control}
+              name="transactionValue"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Nilai Transaksi</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="Rp 0"
+                      name={field.name}
+                      ref={field.ref}
+                      onBlur={field.onBlur}
+                      value={
+                        field.value
+                          ? formatter.format(
+                              parseTransactionValue(field.value)
+                            )
+                          : ""
+                      }
+                      onChange={(e) =>
+                        field.onChange(e.target.value.replace(/\D/g, ""))
+                      }
+                    />
+                  </FormControl>
+                  <FormDescription>Masukkan Nilai Transaksi</FormDescription>
+                  {formErrors.transactionValue && (
+                    <FormMessage>{formErrors.transactionValue}</FormMessage>
+                  )}
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="description"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Deskripsi</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      placeholder="Description of the transaction"
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    Berikan Keterangan Untuk Transaksi.
+                  </FormDescription>
+                  {formErrors.description && (
+                    <FormMessage>{formErrors.description}</FormMessage>
+                  )}
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="date"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Tanggal</FormLabel>
+                  <FormControl>
+                    <Input type="date" {...field} />
+                  </FormControl>
+                  <FormDescription>
+                    Pilih Tanggal Transaksi Dilakukan
+                  </FormDescription>
+                  {formErrors.date && (
+                    <FormMessage>{formErrors.date}</FormMessage>
+                  )}
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="transactionType"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Tipe Transaksi</FormLabel>
+                  <FormControl>
+                    <RadioGroup
+                      onValueChange={field.onChange}
+                      value={field.value}
+                      className="flex space-x-4"
+                    >
+                      <FormItem className="flex items-center space-x-2 space-y-0">
+                        <FormControl>
+                          <RadioGroupItem value="Debit" id="debit" />
+                        </FormControl>
+                        <FormLabel htmlFor="debit">Debit</FormLabel>
+                      </FormItem>
+                      <FormItem className="flex items-center space-x-2 space-y-0">
+                        <FormControl>
+                          <RadioGroupItem value="Credit" id="credit" />
+                        </FormControl>
+                        <FormLabel htmlFor="credit">Kredit</FormLabel>
+                      </FormItem>
+                    </RadioGroup>
+                  </FormControl>
+                  {formErrors.transactionType && (
+                    <FormMessage>{formErrors.transactionType}</FormMessage>
+                  )}
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="idCategory"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Kategori Transaksi</FormLabel>
+                  <FormControl>
+                    <Select
+                      onValueChange={(value) => field.onChange(parseInt(value))}
+                      value={field.value ? field.value.toString() : ""}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select a category" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {categories?.map((category) => (
+                          <SelectItem
+                            key={category.id}
+                            value={category.id.toString()}
+                          >
+                            {category.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FormControl>
+                  <FormDescription>
+                    Pilih Kategori/Akun Untuk Transaksi Ini
+                  </FormDescription>
+                  {formErrors.idCategory && (
+                    <FormMessage>{formErrors.idCategory}</FormMessage>
+                  )}
+                </FormItem>
+              )}
+            />
+            <Button type="submit">Submit</Button>
+          </form>
+        </Form>
+      </TabsContent>
+      <TabsContent value="see">
+        <div className="overflow-x-auto rounded-md border">
           <Table className="capitalize dark:text-dark-title">
             <TableHeader>
               <TableRow>
@@ -282,7 +298,7 @@ const TransactionPage = ({ defaultValue }: { defaultValue: string }) => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {transactions &&
+              {transactions?.length ? (
                 transactions.map((transaction: Transaction, i: number) => (
                   <TableRow key={transaction.id}>
                     <TableCell>{i + 1}</TableCell>
@@ -290,34 +306,54 @@ const TransactionPage = ({ defaultValue }: { defaultValue: string }) => {
                     <TableCell>
                       {formatter.format(transaction.transactionValue)}
                     </TableCell>
-                    <TableCell>{transaction.transactionType}</TableCell>
+                    <TableCell>
+                      <span
+                        className={
+                          transaction.transactionType.toLowerCase() === "debit"
+                            ? "font-medium text-blue-600 dark:text-blue-400"
+                            : "font-medium text-red-600 dark:text-red-400"
+                        }
+                      >
+                        {transaction.transactionType}
+                      </span>
+                    </TableCell>
                     <TableCell>{transaction.idCategory?.name}</TableCell>
                     <TableCell>
-                      {new Date(transaction.date).toLocaleDateString()}
+                      {new Date(transaction.date).toLocaleDateString("id-ID")}
                     </TableCell>
                     <TableCell>
                       <Button
-                        onClick={() =>
-                          apiTransaction.delete(transaction.id).then((res) => {
-                            setIsDelete(true);
-                            console.log(res);
-                            fetchTransactions();
-                            setIsDelete(false);
-                          })
-                        }
-                        className={isDelete ? "cursor-progress" : "cursor-pointer"}
-                        disabled={isDelete}
+                        variant="destructive"
+                        size="icon"
+                        onClick={() => handleDelete(transaction.id)}
+                        disabled={deletingId === transaction.id}
+                        aria-label={`Hapus transaksi ${transaction.description}`}
                       >
-                        <Trash2Icon />
+                        {deletingId === transaction.id ? (
+                          <Loader2 className="animate-spin" />
+                        ) : (
+                          <Trash2Icon />
+                        )}
                       </Button>
                     </TableCell>
                   </TableRow>
-                ))}
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell
+                    colSpan={7}
+                    className="h-24 text-center text-gray-500 dark:text-gray-400"
+                  >
+                    Belum ada transaksi yang dicatat.
+                  </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
-        </TabsContent>
-      </Tabs>
-    );
+        </div>
+      </TabsContent>
+    </Tabs>
+  );
 };
 
 export default TransactionPage;

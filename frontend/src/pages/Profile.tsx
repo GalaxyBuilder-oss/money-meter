@@ -2,113 +2,90 @@ import { useAppContext } from "@/components";
 import {
   Card,
   CardContent,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useEffect, useState } from "react";
+import { Navigate } from "react-router-dom";
+
+const ProfileSkeleton = () => (
+  <Card className="w-full max-w-2xl">
+    <CardHeader>
+      <CardTitle>Profile</CardTitle>
+    </CardHeader>
+    <CardContent className="space-y-4">
+      {Array.from({ length: 5 }).map((_, i) => (
+        <div key={i} className="flex items-center gap-4">
+          <Skeleton className="h-6 w-1/3" />
+          <Skeleton className="h-6 w-2/3" />
+        </div>
+      ))}
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-6 w-1/3" />
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-full" />
+      </div>
+    </CardContent>
+  </Card>
+);
 
 const Profile = () => {
-  const { user, userData, navigate } = useAppContext();
-  const [loading, setLoading] = useState<boolean>(false);
-  useEffect(() => {
-    setLoading(true);
-    userData();
-    setLoading(false);
-  }, [userData]);
+  const { user, isUserLoading } = useAppContext();
 
-  if (!user) navigate("/");
-  else if (loading) {
-    return (
-      <Card className="w-[90vw] p-4 bg-white shadow-md rounded-lg">
-        <CardHeader>
-          <CardTitle>Profile</CardTitle>
-        </CardHeader>
-        <CardContent className="w-full">
-          <div className="space-y-4">
-            <div className="flex items-center">
-              <Skeleton className="h-6 w-1/3" />
-              <Skeleton className="h-6 w-2/3 ml-4" />
-            </div>
-            <div className="flex items-center">
-              <Skeleton className="h-6 w-1/3" />
-              <Skeleton className="h-6 w-2/3 ml-4" />
-            </div>
-            <div className="flex items-center">
-              <Skeleton className="h-6 w-1/3" />
-              <Skeleton className="h-6 w-2/3 ml-4" />
-            </div>
-            <div className="flex items-center">
-              <Skeleton className="h-6 w-1/3" />
-              <Skeleton className="h-6 w-2/3 ml-4" />
-            </div>
-            <div className="flex items-center">
-              <Skeleton className="h-6 w-1/3" />
-              <Skeleton className="h-6 w-2/3 ml-4" />
-            </div>
-            <div className="flex flex-col">
-              <Skeleton className="h-6 w-1/3" />
-              <div className="mt-2 space-y-1">
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-full" />
-              </div>
-            </div>
+  if (isUserLoading) return <ProfileSkeleton />;
+
+  if (!user) return <Navigate to="/" replace />;
+
+  const details = [
+    { label: "Nama", value: user.name },
+    { label: "Jenis Kelamin", value: user.gender },
+    { label: "Email", value: user.emailDomain },
+    {
+      label: "Tanggal Daftar",
+      value: user.joinAt ? new Date(user.joinAt).toDateString() : "-",
+    },
+    {
+      label: "Terakhir Update",
+      value: user.lastUpdated
+        ? new Date(user.lastUpdated).toDateString()
+        : "-",
+    },
+  ];
+
+  const lastLogins = (user.lastLogin ?? [])
+    .map((date) => new Date(date))
+    .sort((a, b) => b.getTime() - a.getTime());
+
+  return (
+    <Card className="w-full max-w-2xl">
+      <CardHeader>
+        <CardTitle>Profile</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {details.map((detail) => (
+          <div
+            key={detail.label}
+            className="flex flex-col gap-1 border-b pb-2 sm:flex-row sm:items-center sm:border-0 sm:pb-0"
+          >
+            <span className="w-full font-bold sm:w-1/3">{detail.label}:</span>
+            <span className="break-all">{detail.value}</span>
           </div>
-        </CardContent>
-        <CardFooter>{/* Additional footer content if needed */}</CardFooter>
-      </Card>
-    );
-  } else {
-    return (
-      <Card className="w-[90vw] p-4 bg-white shadow-md rounded-lg">
-        <CardHeader>
-          <CardTitle>Profile</CardTitle>
-        </CardHeader>
-        <CardContent className="w-full">
-          <div className="space-y-4">
-            <div className="flex items-center">
-              <span className="font-bold w-1/3">Nama:</span>
-              <span>{user.name}</span>
-            </div>
-            <div className="flex items-center">
-              <span className="font-bold w-1/3">Jenis Kelamin:</span>
-              <span>{user.gender}</span>
-            </div>
-            <div className="flex items-center">
-              <span className="font-bold w-1/3">Email:</span>
-              <span>{user.emailDomain}</span>
-            </div>
-            <div className="flex items-center">
-              <span className="font-bold w-1/3">Tanggal Daftar:</span>
-              <span>{new Date(user.joinAt).toDateString()}</span>
-            </div>
-            <div className="flex items-center">
-              <span className="font-bold w-1/3">Terakhir Update:</span>
-              <span>
-                {user.lastUpdated
-                  ? new Date(user.lastUpdated).toDateString()
-                  : null}
-              </span>
-            </div>
-            <div className="flex overflow-y-scroll">
-              <span className="font-bold w-1/3">Terakhir Login:</span>
-              <ul>
-                {user.lastLogin
-                  .map((date) => new Date(date)) // Ubah string ke objek Date
-                  .sort((a, b) => b.getTime() - a.getTime()) // Urutkan dari terbaru
-                  .map((date, index) => (
-                    <li key={index}>{date.toDateString()}</li>
-                  ))}
-              </ul>
-            </div>
-          </div>
-        </CardContent>
-        <CardFooter>{/* Additional footer content if needed */}</CardFooter>
-      </Card>
-    );
-  }
+        ))}
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-start">
+          <span className="w-full font-bold sm:w-1/3">Terakhir Login:</span>
+          {lastLogins.length ? (
+            <ul className="list-inside list-disc">
+              {lastLogins.map((date, index) => (
+                <li key={index}>{date.toDateString()}</li>
+              ))}
+            </ul>
+          ) : (
+            <span>-</span>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
 };
 
 export default Profile;
