@@ -40,6 +40,7 @@ import {
   Pie,
   PieChart,
   XAxis,
+  YAxis,
 } from "recharts";
 
 interface ChartData {
@@ -78,11 +79,22 @@ const toDateKey = (value: string) => {
   return isNaN(date.getTime()) ? value.slice(0, 10) : date.toISOString().slice(0, 10);
 };
 
-const formatShortDate = (value: string) =>
-  new Date(value).toLocaleDateString("id-ID", {
+const formatShortDate = (value: string) => {
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? new Date(`${value}T00:00:00`)
+    : new Date(value);
+  return date.toLocaleDateString("id-ID", {
     day: "numeric",
     month: "short",
   });
+};
+
+const compactFormatter = new Intl.NumberFormat("id-ID", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+const formatCompact = (value: number) => compactFormatter.format(value);
 
 const Home = () => {
   const {
@@ -144,6 +156,10 @@ const Home = () => {
   const creditTransactions = (transactions ?? []).filter(
     (transaction) => transaction.transactionType.toLowerCase() === "credit"
   );
+
+  // Hanya titik yang punya nilai, agar garis tidak jatuh ke nol
+  const debitData = filteredData.filter((item) => item.debit > 0);
+  const creditData = filteredData.filter((item) => item.credit > 0);
 
   const chartDataTotal = [
     {
@@ -268,12 +284,22 @@ const Home = () => {
                   minTickGap={32}
                   tickFormatter={formatShortDate}
                 />
+                <YAxis
+                  tickLine={false}
+                  axisLine={false}
+                  tickMargin={8}
+                  width={56}
+                  tickFormatter={formatCompact}
+                />
                 <ChartTooltip
                   cursor={false}
                   content={
                     <ChartTooltipContent
                       labelFormatter={(value) =>
                         formatShortDate(value as string)
+                      }
+                      formatter={(value) =>
+                        formatter.format(Number(value))
                       }
                       indicator="dot"
                     />
@@ -284,14 +310,12 @@ const Home = () => {
                   type="natural"
                   fill="url(#fillDebit)"
                   stroke="var(--color-debit)"
-                  stackId="a"
                 />
                 <Area
                   dataKey="credit"
                   type="natural"
                   fill="url(#fillCredit)"
                   stroke="var(--color-credit)"
-                  stackId="a"
                 />
                 <ChartLegend content={<ChartLegendContent />} />
               </AreaChart>
@@ -303,8 +327,8 @@ const Home = () => {
         <ResizablePanel>
           <Card className="flex h-full flex-col">
             <CardHeader className="items-center pb-0">
-              <CardTitle>Total Transaksi</CardTitle>
-              <CardDescription>-</CardDescription>
+              <CardTitle>Jumlah Transaksi</CardTitle>
+              <CardDescription>Banyaknya transaksi yang tercatat</CardDescription>
             </CardHeader>
             <CardContent className="flex-1 p-4">
               {isLoading ? (
@@ -312,7 +336,7 @@ const Home = () => {
               ) : (
                 <ChartContainer
                   config={chartConfigPie}
-                  className="mx-auto aspect-square max-h-[250px]"
+                  className="mx-auto h-[250px] w-full max-w-[250px]"
                 >
                   <PieChart>
                     <ChartTooltip
@@ -371,8 +395,8 @@ const Home = () => {
         <ResizablePanel>
           <Card className="flex h-full flex-col">
             <CardHeader className="items-center pb-0">
-              <CardTitle>Jumlah Transaksi</CardTitle>
-              <CardDescription>-</CardDescription>
+              <CardTitle>Total Nilai</CardTitle>
+              <CardDescription>Akumulasi nilai transaksi</CardDescription>
             </CardHeader>
             <CardContent className="flex-1 p-4">
               {isLoading ? (
@@ -380,7 +404,7 @@ const Home = () => {
               ) : (
                 <ChartContainer
                   config={chartConfigPie}
-                  className="mx-auto aspect-square max-h-[250px]"
+                  className="mx-auto h-[250px] w-full max-w-[250px]"
                 >
                   <PieChart>
                     <ChartTooltip
@@ -416,7 +440,7 @@ const Home = () => {
                                   y={(viewBox.cy || 0) + 24}
                                   className="fill-muted-foreground"
                                 >
-                                  {"Jumlah Transaksi"}
+                                  {"Total Nilai"}
                                 </tspan>
                               </text>
                             );
@@ -451,10 +475,10 @@ const Home = () => {
               {isLoading ? (
                 <Skeleton className="aspect-auto h-[250px] w-full rounded-lg" />
               ) : (
-                <ChartContainer config={chartConfig}>
+                <ChartContainer config={chartConfig} className="aspect-auto h-[250px] w-full">
                   <LineChart
                     accessibilityLayer
-                    data={filteredData}
+                    data={creditData}
                     margin={{
                       left: 12,
                       right: 12,
@@ -469,6 +493,13 @@ const Home = () => {
                       minTickGap={24}
                       tickFormatter={formatShortDate}
                     />
+                    <YAxis
+                      tickLine={false}
+                      axisLine={false}
+                      tickMargin={8}
+                      width={56}
+                      tickFormatter={formatCompact}
+                    />
                     <ChartTooltip
                       cursor={false}
                       content={
@@ -476,6 +507,9 @@ const Home = () => {
                           hideLabel
                           labelFormatter={(value) =>
                             formatShortDate(value as string)
+                          }
+                          formatter={(value) =>
+                            formatter.format(Number(value))
                           }
                         />
                       }
@@ -508,10 +542,10 @@ const Home = () => {
               {isLoading ? (
                 <Skeleton className="aspect-auto h-[250px] w-full rounded-lg" />
               ) : (
-                <ChartContainer config={chartConfig}>
+                <ChartContainer config={chartConfig} className="aspect-auto h-[250px] w-full">
                   <LineChart
                     accessibilityLayer
-                    data={filteredData}
+                    data={debitData}
                     margin={{
                       left: 12,
                       right: 12,
@@ -526,6 +560,13 @@ const Home = () => {
                       minTickGap={24}
                       tickFormatter={formatShortDate}
                     />
+                    <YAxis
+                      tickLine={false}
+                      axisLine={false}
+                      tickMargin={8}
+                      width={56}
+                      tickFormatter={formatCompact}
+                    />
                     <ChartTooltip
                       cursor={false}
                       content={
@@ -533,6 +574,9 @@ const Home = () => {
                           hideLabel
                           labelFormatter={(value) =>
                             formatShortDate(value as string)
+                          }
+                          formatter={(value) =>
+                            formatter.format(Number(value))
                           }
                         />
                       }

@@ -105,14 +105,14 @@ const TransactionPage = ({ defaultValue }: { defaultValue: string }) => {
       .add({ ...values, transactionValue: parsedValue, idUser })
       .then((res) => console.log(res));
     form.reset();
-    fetchTransactions();
+    fetchTransactions(true);
   }
 
   async function handleDelete(id: number) {
     setDeletingId(id);
     try {
       await apiTransaction.delete(id);
-      await fetchTransactions();
+      await fetchTransactions(true);
     } finally {
       setDeletingId(null);
     }

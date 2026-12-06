@@ -7,6 +7,7 @@ import {
   ReactNode,
   useCallback,
   useEffect,
+  useRef,
   useState,
 } from "react";
 import { NavigateFunction, useNavigate } from "react-router-dom";
@@ -20,9 +21,9 @@ export interface AppContextType {
   formatter: Intl.NumberFormat;
   userData: () => Promise<void>;
   categories?: Category[];
-  fetchCategories: () => void;
+  fetchCategories: (force?: boolean) => Promise<void>;
   transactions?: Transaction[];
-  fetchTransactions: () => void;
+  fetchTransactions: (force?: boolean) => Promise<void>;
   navigate: NavigateFunction;
 }
 
@@ -37,6 +38,11 @@ const AppProvider = ({ children }: { children: ReactNode }) => {
   const [transactions, setTransactions] = useState<Transaction[] | undefined>(
     undefined
   );
+  const userRequest = useRef<Promise<void> | null>(null);
+  const categoriesRef = useRef<Category[] | undefined>(undefined);
+  const categoriesRequest = useRef<Promise<void> | null>(null);
+  const transactionsRef = useRef<Transaction[] | undefined>(undefined);
+  const transactionsRequest = useRef<Promise<void> | null>(null);
   const hashEmail = Cookies.get("email") ?? null;
   const navigate = useNavigate();
 
@@ -54,23 +60,35 @@ const AppProvider = ({ children }: { children: ReactNode }) => {
     Cookies.remove("email");
     Cookies.remove("token");
     setUser(undefined);
+    categoriesRef.current = undefined;
+    transactionsRef.current = undefined;
   };
 
   const userData = useCallback(async () => {
-    const email = Cookies.get("email");
-    if (!email) {
-      setUser(undefined);
-      setIsUserLoading(false);
-      return;
-    }
-    try {
-      const res = await apiAuth.get(email);
-      setUser(res.data.data as User);
-    } catch {
-      setUser(undefined);
-    } finally {
-      setIsUserLoading(false);
-    }
+    // Dedupe: StrictMode menjalankan effect dua kali di dev, cukup satu request
+    if (userRequest.current) return userRequest.current;
+
+    const request = (async () => {
+      const email = Cookies.get("email");
+      if (!email) {
+        setUser(undefined);
+        setIsUserLoading(false);
+        return;
+      }
+      try {
+        const res = await apiAuth.get(email);
+        setUser(res.data.data as User);
+      } catch {
+        setUser(undefined);
+      } finally {
+        setIsUserLoading(false);
+      }
+    })().finally(() => {
+      userRequest.current = null;
+    });
+
+    userRequest.current = request;
+    return request;
   }, []);
 
   useEffect(() => {
@@ -84,19 +102,51 @@ const AppProvider = ({ children }: { children: ReactNode }) => {
     maximumFractionDigits: 0,
   });
 
-  const fetchCategories = useCallback(async () => {
-    await apiCategory.getByEmail(Cookies.get("email") as string).then((res) => {
-      setCategories(res.data.data);
-    });
-  }, [setCategories]);
+  const fetchCategories = useCallback(async (force = false) => {
+    const email = Cookies.get("email");
+    if (!email) return;
+    if (!force && categoriesRef.current) {
+      setCategories(categoriesRef.current);
+      return;
+    }
+    if (categoriesRequest.current) return categoriesRequest.current;
 
-  const fetchTransactions = useCallback(async () => {
-    await apiTransaction
-      .getByEmail(Cookies.get("email") as string)
+    const request = apiCategory
+      .getByEmail(email)
       .then((res) => {
-        setTransactions(res.data.data);
+        categoriesRef.current = res.data.data;
+        setCategories(res.data.data);
+      })
+      .finally(() => {
+        categoriesRequest.current = null;
       });
-  }, [setTransactions]);
+
+    categoriesRequest.current = request;
+    return request;
+  }, []);
+
+  const fetchTransactions = useCallback(async (force = false) => {
+    const email = Cookies.get("email");
+    if (!email) return;
+    if (!force && transactionsRef.current) {
+      setTransactions(transactionsRef.current);
+      return;
+    }
+    if (transactionsRequest.current) return transactionsRequest.current;
+
+    const request = apiTransaction
+      .getByEmail(email)
+      .then((res) => {
+        transactionsRef.current = res.data.data;
+        setTransactions(res.data.data);
+      })
+      .finally(() => {
+        transactionsRequest.current = null;
+      });
+
+    transactionsRequest.current = request;
+    return request;
+  }, []);
 
   return (
     <AppContext.Provider

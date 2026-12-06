@@ -67,11 +67,11 @@ const Header = () => {
       <h1 className="text-2xl font-bold uppercase dark:text-dark-title">
         <Link to="/">Money Meter</Link>
       </h1>
-      <NavigationMenu>
-        <NavigationMenuList className="gap-2 justify-between">
-          {user && (<NavigationMenuItem>
+      <NavigationMenu className="w-full sm:w-auto">
+        <NavigationMenuList className="flex-wrap items-center justify-center gap-1 sm:justify-between sm:gap-2">
+          {user && (<NavigationMenuItem className="hidden sm:flex">
             <NavigationMenuLink asChild>
-              <Link to="/dashboard" className={navigationMenuTriggerStyle()}>
+              <Link to="/dashboard" className={cn(navigationMenuTriggerStyle(), "px-2 sm:px-4")}>
                 Dashboard
               </Link>
             </NavigationMenuLink>
@@ -79,7 +79,7 @@ const Header = () => {
           {user && (
             <>
               <NavigationMenuItem>
-                <NavigationMenuTrigger className={navigationMenuTriggerStyle()}>
+                <NavigationMenuTrigger className={cn(navigationMenuTriggerStyle(), "px-2 sm:px-4")}>
                   Menu
                 </NavigationMenuTrigger>
                 <NavigationMenuContent>
@@ -98,7 +98,7 @@ const Header = () => {
               </NavigationMenuItem>
               <NavigationMenuItem>
                 <NavigationMenuLink asChild>
-                  <Link to="/report" className={navigationMenuTriggerStyle()}>
+                  <Link to="/report" className={cn(navigationMenuTriggerStyle(), "px-2 sm:px-4")}>
                     Laporan
                   </Link>
                 </NavigationMenuLink>
@@ -114,7 +114,10 @@ const Header = () => {
                     <AvatarFallback>?</AvatarFallback>
                   </Avatar>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent className="mx-2 sm:mr-6 dark:text-dark-text">
+                <DropdownMenuContent
+                  align="end"
+                  className="mx-2 sm:mr-6 dark:text-dark-text"
+                >
                   <DropdownMenuLabel>Sudah Punya Akun?</DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
@@ -145,7 +148,10 @@ const Header = () => {
                     </AvatarFallback>
                   </Avatar>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent className="mx-2 sm:mr-6 dark:text-dark-text">
+                <DropdownMenuContent
+                  align="end"
+                  className="mx-2 sm:mr-6 dark:text-dark-text"
+                >
                   <DropdownMenuLabel>{user.name}</DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem

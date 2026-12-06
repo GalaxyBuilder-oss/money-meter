@@ -53,7 +53,7 @@ const CategoryPage = ({ defaultValue }: { defaultValue: string }) => {
       setEditingCategory(null);
       form.reset();
     }
-    fetchCategories();
+    fetchCategories(true);
   };
 
   const handleEdit = (id: number) => {
@@ -95,7 +95,7 @@ const CategoryPage = ({ defaultValue }: { defaultValue: string }) => {
     }
 
     form.reset();
-    fetchCategories();
+    fetchCategories(true);
   }
 
   const cancelEdit = () => {

@@ -9,7 +9,7 @@ import { Outlet } from "react-router-dom";
 
 const App = () => {
   return (
-    <ThemeProvider defaultTheme="light" storageKey="vite-ui-theme">
+    <ThemeProvider defaultTheme="system" storageKey="vite-ui-theme">
       <AppProvider>
         <div className="flex min-h-screen flex-col bg-light-bg dark:bg-dark-bg dark:text-dark-text">
           <Header />
