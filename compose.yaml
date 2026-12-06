@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  mm-postgres:
+    image: postgres:15-alpine
+    container_name: money-meter-db
+    restart: always
+    environment:
+      POSTGRES_DB: moneymeter
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    # ports:
+      # - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d moneymeter"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - salim-backend-net
+
+  mm-app:
+    image: ghcr.io/galaxybuilder-oss/money-meter:latest
+    container_name: money-meter
+    restart: always
+    ports:
+      - "8090:80"       # Port Nginx (Frontend) terbuka ke publik
+    environment:
+      - DB_DIALECT=org.hibernate.dialect.PostgreSQLDialect
+      - DB_DRIVER=org.postgresql.Driver
+      - STRING_URI_DB=jdbc:postgresql://mm-postgres:5432/moneymeter
+      - DB_USERNAME=${DB_USERNAME}
+      - DB_PASSWORD=${DB_PASSWORD}
+    depends_on:
+      mm-postgres:
+        condition: service_healthy
+    networks:
+      - salim-backend-net
+      - salim-private-net
+
+volumes:
+  pgdata:
+
+networks:
+  salim-backend-net:
+    external: true
+  salim-private-net:
+    external: true
