@@ -54,6 +54,9 @@ dist-ssr
 # Environment files (masukkan contoh yang aman jika perlu, mis. .env.example)
 .env
 
+# Frontend hanya memakai npm sebagai package manager (package-lock.json)
+pnpm-lock.yaml
+
 # Maven build output
 backend/target/
 
