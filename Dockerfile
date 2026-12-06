@@ -2,7 +2,7 @@
 FROM node:20-alpine AS frontend-build
 WORKDIR /app/frontend
 COPY frontend/package*.json ./
-RUN npm ci
+RUN --mount=type=cache,target=/root/.npm npm ci
 COPY frontend/ ./
 RUN npm run build
 
@@ -11,7 +11,7 @@ FROM maven:3.9-eclipse-temurin-21-alpine AS backend-build
 WORKDIR /app/backend
 COPY backend/pom.xml ./
 COPY backend/src ./src
-RUN mvn clean package -DskipTests
+RUN --mount=type=cache,target=/root/.m2 mvn -B clean package -DskipTests
 
 # --- Stage 3: Final Production Image ---
 FROM eclipse-temurin:21-jre-alpine
