@@ -35,8 +35,6 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-package-lock.json
-
 node_modules
 dist
 dist-ssr
@@ -52,3 +50,12 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Environment files (masukkan contoh yang aman jika perlu, mis. .env.example)
+.env
+
+# Maven build output
+backend/target/
+
+# TypeScript build info
+*.tsbuildinfo
