@@ -10,7 +10,7 @@ Repositori ini adalah proyek aplikasi pencatatan transaksi yang menggunakan Reac
 
 Jika Anda menemukan kerentanan keamanan dalam proyek ini, mohon untuk tidak membuat isu publik. Sebagai gantinya, silakan ikuti langkah-langkah berikut:
 
-1. Kirim email ke **galaxybuilder.oss@gmail.com** dengan subjek: `[SECURITY] Laporan Kerentanan money-meter`.
+1. Kirim email ke **hidayatsalim004@outlook.com** dengan subjek: `[SECURITY] Laporan Kerentanan money-meter`.
 2. Sertakan informasi berikut dalam email Anda:
    - Deskripsi rinci tentang kerentanan yang ditemukan.
    - Langkah-langkah untuk mereproduksi masalah tersebut.
