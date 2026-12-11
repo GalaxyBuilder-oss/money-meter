@@ -99,8 +99,14 @@ stderr_logfile=/dev/stderr
 stderr_logfile_maxbytes=0
 EOF
 
-LABEL org.opencontainers.image.source=https://github.com/GalaxyBuilder-oss/money-meter
-LABEL org.opencontainers.image.description="Money Meter Docker Image"
-LABEL org.opencontainers.image.licenses=MIT
+ARG VERSION=0.1.0
+ARG REVISION=dev
+
+LABEL org.opencontainers.image.source="https://github.com/GalaxyBuilder-oss/money-meter" \
+      org.opencontainers.image.url="https://github.com/GalaxyBuilder-oss/money-meter" \
+      org.opencontainers.image.description="Money Meter Docker Image" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${REVISION}"
 
 ENTRYPOINT ["/usr/bin/supervisord", "-c", "/etc/supervisor.d/conf.ini"]
